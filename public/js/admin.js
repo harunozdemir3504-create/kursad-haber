@@ -1,7 +1,9 @@
 (function () {
   'use strict';
 
-  const FALLBACK_IMG = '/images/fallback.svg';
+  const IS_SB = Boolean(window.__SUPABASE_MODE__);
+  const FALLBACK_IMG = IS_SB ? '../public/images/fallback.svg' : '/images/fallback.svg';
+  const siteHref = (p) => (IS_SB ? `../#${p}` : p);
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -156,7 +158,7 @@
         </div>
         <div style="display:flex;gap:10px">
           <button type="button" class="btn btn-sm" id="btnDashGoLive">Canlı Yayını Yönet →</button>
-          <a href="/canli" target="_blank" class="btn btn-primary btn-sm">/canli Ekranı ↗</a>
+          <a href="${siteHref('/canli')}" target="_blank" class="btn btn-primary btn-sm">/canli Ekranı ↗</a>
         </div>
       </div>
 
@@ -303,7 +305,7 @@
                     (a, i) => `<tr>
                       <td style="font-weight:900;color:var(--red)">${i + 1}</td>
                       <td>
-                        <a href="/haber/${encodeURIComponent(a.slug)}" target="_blank" class="art-title" style="display:block">${esc(a.title)}</a>
+                        <a href="${siteHref('/haber/' + encodeURIComponent(a.slug))}" target="_blank" class="art-title" style="display:block">${esc(a.title)}</a>
                         <div class="art-sub">${esc(a.category_name || 'Gündem')}</div>
                       </td>
                       <td><b>${fmtNum(a.views)}</b></td>
@@ -542,7 +544,7 @@
                 <td>${renderLabeledSwitch(a.id, 'is_published', a.is_published, 'green', 'YAYINDA', 'TASLAK')}</td>
                 <td style="text-align:right;white-space:nowrap">
                   <button type="button" class="btn btn-sm" data-edit-art="${a.id}">Düzenle</button>
-                  <a href="/haber/${encodeURIComponent(a.slug)}" target="_blank" class="btn btn-sm" title="Sitede Gör">↗</a>
+                  <a href="${siteHref('/haber/' + encodeURIComponent(a.slug))}" target="_blank" class="btn btn-sm" title="Sitede Gör">↗</a>
                   <button type="button" class="btn btn-danger btn-sm" data-del-art="${a.id}">Sil</button>
                 </td>
               </tr>`
@@ -922,7 +924,7 @@
         </div>
         <div style="display:flex;gap:10px">
           <button type="button" class="btn btn-sm" id="btnRefreshViewers">🔄 Şimdi Kontrol Et</button>
-          <a href="/canli" target="_blank" class="btn btn-primary btn-sm">/canli Sayfasını Aç ↗</a>
+          <a href="${siteHref('/canli')}" target="_blank" class="btn btn-primary btn-sm">/canli Sayfasını Aç ↗</a>
         </div>
       </div>
 

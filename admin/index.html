@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yönetim Paneli — KÜRŞAD HABER</title>
+  <link rel="icon" href="../public/images/favicon.svg" />
+  <link rel="stylesheet" href="../public/css/admin.css" />
+</head>
+<body>
+  <!-- Giriş Ekranı -->
+  <div class="login-screen" id="loginScreen" hidden>
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="nm">KÜRŞAD <i>HABER</i></div>
+        <div class="sub">YÖNETİM PANELİ GİRİŞİ</div>
+      </div>
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginUser">Yönetici E-posta Adresi</label>
+          <input type="email" id="loginUser" class="inp" placeholder="admin@kursadhaber.com" required autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="loginPass">Şifre</label>
+          <input type="password" id="loginPass" class="inp" placeholder="••••••••" required autocomplete="current-password" />
+        </div>
+        <div id="loginError" style="color:#DC2626;font-size:12.5px;font-weight:600;margin-bottom:12px" hidden></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:11px">Panele Giriş Yap</button>
+      </form>
+      <div style="text-align:center;margin-top:16px;font-size:12px;color:#6C6C76">
+        <a href="../">← Haber Sitesine Dön</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Yönetim Paneli Ana Kabuk -->
+  <div class="admin-shell" id="adminShell" hidden>
+    <aside class="sidebar">
+      <div class="sb-brand">
+        <div class="nm">KÜRŞAD <i>HABER</i></div>
+        <div class="sub">YÖNETİM MERKEZİ</div>
+      </div>
+
+      <nav class="sb-nav" id="sidebarNav">
+        <button type="button" class="sb-btn active" data-tab="dashboard">
+          <span class="ic">📊</span> <span>Özet (Dashboard)</span>
+        </button>
+        <button type="button" class="sb-btn" data-tab="articles">
+          <span class="ic">📰</span> <span>Haberler &amp; Son Dakika</span>
+        </button>
+        <button type="button" class="sb-btn" data-tab="live">
+          <span class="ic">📺</span> <span>Canlı Yayın Merkezi</span>
+          <span class="sb-live-dot" id="sbLiveDot"></span>
+        </button>
+        <button type="button" class="sb-btn" data-tab="ads">
+          <span class="ic">📢</span> <span>Reklam &amp; Sponsorlar</span>
+        </button>
+        <button type="button" class="sb-btn" data-tab="categories">
+          <span class="ic">🗂️</span> <span>Kategoriler &amp; Sayfalar</span>
+        </button>
+        <button type="button" class="sb-btn" data-tab="settings">
+          <span class="ic">⚙️</span> <span>Site Ayarları</span>
+        </button>
+      </nav>
+
+      <div class="sb-foot">
+        <a href="../" target="_blank" class="sb-link">🌐 Siteyi Yeni Sekmede Aç</a>
+        <a href="../#/canli" target="_blank" class="sb-link">🔴 Canlı Yayın Ekranı</a>
+        <button type="button" class="sb-logout" id="btnLogout">Güvenli Çıkış Yap</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <h1 id="pageHeading">Özet (Dashboard)</h1>
+        <div class="topbar-right">
+          <span class="admin-user" id="adminUserLabel">Editör</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btnQuickNewArticle">+ Yeni Haber Ekle</button>
+        </div>
+      </header>
+
+      <div class="content-pad" id="tabContainer"></div>
+    </div>
+  </div>
+
+  <!-- Gizli Dosya Yükleme Inputu (Editör İçi Görseller İçin) -->
+  <input type="file" id="hiddenEditorFile" accept="image/*" hidden />
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../public/js/supabase-bridge.js"></script>
+  <script src="../public/js/admin.js"></script>
+</body>
+</html>

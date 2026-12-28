@@ -1,8 +1,30 @@
 (function () {
   'use strict';
 
-  const FALLBACK_IMG = '/images/fallback.svg';
+  const IS_SB = Boolean(window.__SUPABASE_MODE__);
+  const FALLBACK_IMG = IS_SB ? './public/images/fallback.svg' : '/images/fallback.svg';
   const TZ = 'Europe/Istanbul';
+
+  function toHref(p) {
+    return IS_SB ? `#${p}` : p;
+  }
+
+  function getRoutePath() {
+    if (IS_SB) {
+      const h = location.hash.startsWith('#/') ? location.hash.slice(1) : '/';
+      return h.split('?')[0] || '/';
+    }
+    return location.pathname || '/';
+  }
+
+  function getRouteSearch() {
+    if (IS_SB) {
+      const h = location.hash.startsWith('#/') ? location.hash.slice(1) : '/';
+      const idx = h.indexOf('?');
+      return idx >= 0 ? h.slice(idx) : '';
+    }
+    return location.search || '';
+  }
 
   let STATE = window.__INITIAL_STATE__ || null;
   let livePollTimer = null;
@@ -95,7 +117,7 @@
   function updateReadingProgress() {
     const bar = $('#progressBar');
     if (!bar) return;
-    if (!location.pathname.startsWith('/haber/')) {
+    if (!getRoutePath().startsWith('/haber/')) {
       bar.style.width = '0%';
       return;
     }
@@ -210,15 +232,15 @@
     // Yapışkan Kategori Menüsü (.nav)
     const navEl = $('#navLinks');
     if (navEl) {
-      const path = location.pathname;
-      const navCats = (STATE.categories || []).filter((c) => c.show_in_nav !== 0);
-      let html = `<a href="/" data-nav="/" class="${path === '/' ? 'on' : ''}">ANA SAYFA</a>`;
+      const path = getRoutePath();
+      const navCats = (STATE.categories || []).filter((c) => c.show_in_nav !== 0 && c.show_in_nav !== false);
+      let html = `<a href="${toHref('/')}" data-nav="/" class="${path === '/' ? 'on' : ''}">ANA SAYFA</a>`;
       for (const c of navCats) {
-        const href = `/kategori/${encodeURIComponent(c.slug)}`;
-        const isOn = path === href;
-        html += `<a href="${href}" data-nav="${href}" class="${isOn ? 'on' : ''}">${esc(c.name)}</a>`;
+        const navPath = `/kategori/${encodeURIComponent(c.slug)}`;
+        const isOn = path === navPath;
+        html += `<a href="${toHref(navPath)}" data-nav="${navPath}" class="${isOn ? 'on' : ''}">${esc(c.name)}</a>`;
       }
-      html += `<a href="/canli" data-nav="/canli" class="live ${path === '/canli' ? 'on' : ''}">CANLI YAYIN</a>`;
+      html += `<a href="${toHref('/canli')}" data-nav="/canli" class="live ${path === '/canli' ? 'on' : ''}">CANLI YAYIN</a>`;
       navEl.innerHTML = html;
     }
 
@@ -228,7 +250,7 @@
     // Siyah Canlı Yayın Uyarı Şeridi (.livebar)
     const liveAlert = $('#liveAlertBar');
     if (liveAlert) {
-      const onCanliPage = location.pathname === '/canli';
+      const onCanliPage = getRoutePath() === '/canli';
       const showBanner = Boolean(live.on) && live.banner !== false && !onCanliPage;
       liveAlert.hidden = !showBanner;
       const titleEl = $('#liveAlertTitle');
@@ -432,7 +454,7 @@
     `;
 
     // Kategori Blokları (.sec & .secgrid)
-    const homeCats = (STATE.categories || []).filter((c) => c.show_on_home !== 0);
+    const homeCats = (STATE.categories || []).filter((c) => c.show_on_home !== 0 && c.show_on_home !== false);
     let sectionsHtml = '';
     let secIndex = 0;
 
@@ -501,7 +523,7 @@
   async function renderSearchPage() {
     const main = $('#appMain');
     main.className = '';
-    const params = new URLSearchParams(location.search);
+    const params = new URLSearchParams(getRouteSearch());
     const q = (params.get('q') || '').trim();
     const inp = $('#searchInput');
     if (inp) inp.value = q;
@@ -835,7 +857,7 @@
   function startLiveViewerPolling() {
     stopLiveViewerPolling();
     livePollTimer = setInterval(async () => {
-      if (location.pathname !== '/canli') {
+      if (getRoutePath() !== '/canli') {
         stopLiveViewerPolling();
         return;
       }
@@ -875,8 +897,7 @@
   // ============================================================================
 
   async function routeCurrentUrl() {
-    // Eski prototip #/canli, #/sayfa/kunye gibi hash linkleri temiz URL'ye çevir
-    if (location.hash.startsWith('#/')) {
+    if (!IS_SB && location.hash.startsWith('#/')) {
       const target = location.hash.slice(1);
       history.replaceState(null, '', target);
     }
@@ -884,7 +905,7 @@
     stopLiveViewerPolling();
     renderChrome();
 
-    const path = location.pathname;
+    const path = getRoutePath();
     if (path === '/' || path === '') {
       document.title = STATE.settings?.seo_title || `${STATE.settings?.site_title || 'KÜRŞAD HABER'} — Son Dakika Haberleri`;
       renderHomePage();
@@ -909,6 +930,13 @@
   }
 
   function navigateTo(url) {
+    if (IS_SB) {
+      const targetHash = url.startsWith('#') ? url : `#${url}`;
+      if (location.hash === targetHash) return;
+      location.hash = targetHash;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
     if (url === location.pathname + location.search) return;
     history.pushState(null, '', url);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -927,10 +955,10 @@
       if (!navLink) return;
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();
-      navigateTo(navLink.getAttribute('href'));
+      navigateTo(navLink.getAttribute('data-nav') || navLink.getAttribute('href'));
     });
 
-    window.addEventListener('popstate', () => {
+    window.addEventListener(IS_SB ? 'hashchange' : 'popstate', () => {
       routeCurrentUrl();
     });
 
@@ -981,7 +1009,19 @@
     bindGlobalEvents();
     if (!STATE) {
       const res = await fetch('/api/bootstrap');
-      STATE = await res.json();
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        const main = $('#appMain');
+        if (main) {
+          main.innerHTML = `<div class="wrap"><div class="empty" style="max-width:680px;margin:20px auto;text-align:left;background:var(--soft);border:1px solid var(--line);padding:26px;border-radius:6px">
+            <h2 style="margin:0 0 10px;color:var(--red)">Supabase Veritabanı Kurulumu Bekleniyor</h2>
+            <p style="margin:0 0 10px;color:var(--ink)">Site Supabase projenize bağlandı ancak veritabanı tabloları henüz oluşturulmadı.</p>
+            <p style="margin:0;font-size:13px;color:var(--mut)">Hata detayı: <code>${esc(data.error || 'Tablolar bulunamadı')}</code><br/>Supabase Dashboard → <b>SQL Editor</b> bölümünde <code>supabase/schema.sql</code> dosyasını bir kez çalıştırdıktan sonra sayfayı yenileyin.</p>
+          </div></div>`;
+        }
+        return;
+      }
+      STATE = data;
     }
     await routeCurrentUrl();
   }
