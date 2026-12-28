@@ -1,0 +1,23 @@
+# Bağımlılıklar
+node_modules/
+
+# Ortam değişkenleri (Gizli anahtarlar GitHub'a gitmesin)
+.env
+.env.local
+
+# Yerel SQLite veritabanı dosyaları (ilk çalıştırmada otomatik oluşur)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Admin panelinden yüklenen kullanıcı dosyaları
+uploads/*
+!uploads/.gitkeep
+
+# Yerel tasarım referans dosyaları (kişisel ekran fotoğrafları & prototip)
+referans-prototip/
+
+# Sistem ve editör çöp dosyaları
+.DS_Store
+Thumbs.db
+*.log
