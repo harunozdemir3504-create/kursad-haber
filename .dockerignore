@@ -1,0 +1,10 @@
+node_modules
+.git
+.env
+data/*.db
+data/*.db-wal
+data/*.db-shm
+uploads/*
+!uploads/.gitkeep
+referans-prototip
+*.log
