@@ -1033,8 +1033,45 @@
                        )
                        .join('')}
                    </div>`
-                : `<div style="padding:26px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:7px">
-                     Henüz özel geçişli yazı eklemediniz. Yukarıdan ekleyebilir veya sadece “Son Dakika” işaretli haberlerin akmasını sağlayabilirsiniz.
+                : `<div style="padding:22px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:7px">
+                     Henüz özel geçişli yazı eklemediniz. Yukarıdan yeni yazı ekleyebilirsiniz.
+                   </div>`
+            }
+
+            <hr style="border:0;border-top:1px solid var(--line);margin:20px 0" />
+
+            <!-- Mevcut Son Dakika Haberleri (Bandan Tek Tıkla Çıkarma) -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+              <div>
+                <h3 style="margin:0;font-size:14.5px">🔥 Bantta Akan Mevcut Son Dakika Haberleri (${breakingArts.length})</h3>
+                <div style="font-size:12px;color:var(--mut)">Daha önceden eklenmiş ve şu an kayan bantta akan haberleri tek tıkla banttan kaldırabilirsiniz.</div>
+              </div>
+              ${
+                breakingArts.length
+                  ? `<button type="button" class="btn btn-danger btn-sm" id="btnClearAllBreaking">🗑️ Tümünü Banttan Kaldır</button>`
+                  : ''
+              }
+            </div>
+
+            ${
+              breakingArts.length
+                ? `<div style="display:flex;flex-direction:column;gap:8px">
+                     ${breakingArts
+                       .map(
+                         (a) => `
+                           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--soft)">
+                             <div style="min-width:0">
+                               <div style="font-weight:700;font-size:13px">${esc(a.title)}</div>
+                               <div style="font-size:11.5px;color:var(--mut)">${esc(a.category_name || 'Gündem')} · ${esc(fmtDate(a.published_at))}</div>
+                             </div>
+                             <button type="button" class="btn btn-danger btn-sm" data-remove-brk="${a.id}" style="flex:none">Banttan Kaldır</button>
+                           </div>
+                         `
+                       )
+                       .join('')}
+                   </div>`
+                : `<div style="padding:14px;text-align:center;color:var(--mut);font-size:12.5px;background:var(--soft);border-radius:6px">
+                     Şu an Son Dakika olarak işaretli haber yok.
                    </div>`
             }
           </div>
@@ -1149,6 +1186,44 @@
           items.splice(idx, 1);
           draw();
         });
+      });
+
+      // Mevcut Son Dakika haberlerini tek tıkla banttan kaldırma
+      $$('[data-remove-brk]', box).forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = Number(btn.getAttribute('data-remove-brk'));
+          try {
+            await api(`/api/admin/articles/${id}/toggle`, {
+              method: 'PATCH',
+              body: JSON.stringify({ field: 'is_breaking', value: false })
+            });
+            const idx = breakingArts.findIndex((a) => Number(a.id) === id);
+            if (idx >= 0) breakingArts.splice(idx, 1);
+            toast('Haber kayan banttan kaldırıldı.');
+            draw();
+          } catch (err) {
+            toast(err.message, true);
+          }
+        });
+      });
+
+      $('#btnClearAllBreaking', box)?.addEventListener('click', async () => {
+        if (!confirm('Bantta akan tüm mevcut Son Dakika haberlerini kayan banttan kaldırmak istiyor musunuz? (Haberlerin kendisi silinmez, sadece kayan banttan çıkar.)')) return;
+        try {
+          await Promise.all(
+            breakingArts.map((a) =>
+              api(`/api/admin/articles/${a.id}/toggle`, {
+                method: 'PATCH',
+                body: JSON.stringify({ field: 'is_breaking', value: false })
+              })
+            )
+          );
+          breakingArts.length = 0;
+          toast('Tüm eski Son Dakika yazıları kayan banttan temizlendi!');
+          draw();
+        } catch (err) {
+          toast(err.message, true);
+        }
       });
 
       // Ayar kontrolleri anlık önizleme
