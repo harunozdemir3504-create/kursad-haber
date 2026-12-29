@@ -407,6 +407,62 @@ textarea.inp { resize: vertical; min-height: 84px; }
 }
 .util-preview-bar b { color: #fff; font-variant-numeric: tabular-nums; }
 
+/* Geçişli Yazı Canlı Önizleme Bantları */
+.tick-prev {
+  display: flex;
+  align-items: stretch;
+  height: 38px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--red);
+  color: #fff;
+  margin-bottom: 10px;
+}
+.tick-prev.is-yellow {
+  background: #0F0F12;
+  border: 1px solid #262630;
+}
+.tick-prev-tag {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  background: #000;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tick-prev.is-yellow .tick-prev-tag {
+  background: #F2C200;
+  color: #000;
+}
+.tick-prev-mask {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+.tick-prev-track {
+  display: inline-flex;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  animation: admTickerSlide var(--spd, 45s) linear infinite;
+}
+.tick-prev-track:hover { animation-play-state: paused; }
+.tick-prev-track span { padding: 0 24px; position: relative; }
+.tick-prev-track span::after {
+  content: "•";
+  position: absolute;
+  right: 0;
+  opacity: .55;
+}
+@keyframes admTickerSlide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
 /* Tablolar */
 .table-wrap { overflow-x: auto; }
 table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }

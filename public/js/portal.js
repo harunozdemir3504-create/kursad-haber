@@ -328,6 +328,51 @@
     }
   }
 
+  function buildScrollingEntries(breakingList, forLowerThird = false) {
+    const s = STATE?.settings || {};
+    const mode = s.ticker_mode || 'both';
+    const useCustom = forLowerThird ? s.lower_third_use_custom !== false : mode !== 'breaking';
+    const useBreaking = forLowerThird ? mode !== 'custom' : mode !== 'custom';
+
+    const customEntries = useCustom
+      ? (Array.isArray(s.ticker_items) ? s.ticker_items : [])
+          .filter((it) => it && it.active !== false && String(it.text || '').trim())
+          .map((it) => ({ text: String(it.text).trim(), link: String(it.link || '').trim(), isInternal: false }))
+      : [];
+
+    const breakingEntries = useBreaking
+      ? (breakingList || []).map((a) => ({
+          text: a.title,
+          link: `/haber/${encodeURIComponent(a.slug)}`,
+          isInternal: true
+        }))
+      : [];
+
+    return [...customEntries, ...breakingEntries];
+  }
+
+  function renderScrollingEntriesHtml(entries) {
+    if (!entries.length) return '';
+    let baseList = [...entries];
+    while (baseList.length < 4) baseList = baseList.concat(entries);
+    const doubled = baseList.concat(baseList);
+
+    return doubled
+      .map((item) => {
+        if (item.isInternal && item.link) {
+          return `<a href="${toHref(item.link)}" data-nav="${item.link}">${esc(item.text)}</a>`;
+        }
+        if (item.link) {
+          const isInternalHash = item.link.startsWith('/');
+          return isInternalHash
+            ? `<a href="${toHref(item.link)}" data-nav="${item.link}">${esc(item.text)}</a>`
+            : `<a href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${esc(item.text)}</a>`;
+        }
+        return `<span class="tick-txt">${esc(item.text)}</span>`;
+      })
+      .join('');
+  }
+
   function renderTickerBar() {
     const s = STATE?.settings || {};
     const tickerBar = $('#tickerBar');
@@ -335,29 +380,17 @@
     const lblEl = $('#tickerLabel');
     if (!tickerBar || !tickEl) return;
 
-    const items = STATE?.breaking || [];
-    if (s.ticker_on === false || items.length === 0) {
+    const entries = buildScrollingEntries(STATE?.breaking || [], false);
+    if (s.ticker_on === false || entries.length === 0) {
       tickerBar.hidden = true;
       return;
     }
 
     tickerBar.hidden = false;
     if (lblEl) lblEl.textContent = s.ticker_label || 'SON DAKİKA';
-    const spd = Math.max(15, Number(s.ticker_speed) || 55);
+    const spd = Math.max(12, Number(s.ticker_speed) || 55);
     tickEl.style.setProperty('--spd', `${spd}s`);
-
-    // Sonsuz akıcı kayma için listeyi iki kez tekrarla (en az 6 öğe genişliğinde)
-    let baseList = [...items];
-    while (baseList.length < 4) {
-      baseList = baseList.concat(items);
-    }
-    const doubled = baseList.concat(baseList);
-    tickEl.innerHTML = doubled
-      .map(
-        (a) =>
-          `<a href="/haber/${encodeURIComponent(a.slug)}" data-nav="/haber/${encodeURIComponent(a.slug)}">${esc(a.title)}</a>`
-      )
-      .join('');
+    tickEl.innerHTML = renderScrollingEntriesHtml(entries);
   }
 
   // Kart Şablonları
@@ -703,20 +736,16 @@
 
   // 6. Canlı Yayın Sayfası (/canli)
   function buildLowerThirdItemsHtml(breakingList) {
-    const source = (breakingList && breakingList.length)
-      ? breakingList
-      : (STATE.articles || []).slice(0, 6);
-    if (!source.length) return '<span>Kürşad Haber canlı yayın akışı devam ediyor</span>';
-
-    let list = [...source];
-    while (list.length < 4) list = list.concat(source);
-    const doubled = list.concat(list);
-    return doubled
-      .map(
-        (b) =>
-          `<a href="/haber/${encodeURIComponent(b.slug)}" data-nav="/haber/${encodeURIComponent(b.slug)}">${esc(b.title)}</a>`
-      )
-      .join('');
+    let entries = buildScrollingEntries(breakingList, true);
+    if (!entries.length) {
+      entries = (STATE.articles || []).slice(0, 6).map((a) => ({
+        text: a.title,
+        link: `/haber/${encodeURIComponent(a.slug)}`,
+        isInternal: true
+      }));
+    }
+    if (!entries.length) return '<span class="tick-txt">Kürşad Haber canlı yayın akışı devam ediyor</span>';
+    return renderScrollingEntriesHtml(entries);
   }
 
   function formatViewerChipHtml(live) {
@@ -780,9 +809,9 @@
                 }
               </div>
               <div class="lowerthird" id="liveLowerThird" ${showLowerThird && isOn ? '' : 'hidden'}>
-                <div class="ltag">SON DURUM</div>
+                <div class="ltag">${esc(STATE.settings?.lower_third_label || 'SON DURUM')}</div>
                 <div class="lscroll">
-                  <div id="liveLowerScroll">${buildLowerThirdItemsHtml(STATE.breaking)}</div>
+                  <div id="liveLowerScroll" style="--lt-spd:${Math.max(12, Number(STATE.settings?.lower_third_speed) || 42)}s">${buildLowerThirdItemsHtml(STATE.breaking)}</div>
                 </div>
                 <div class="stagemark">${esc(siteTitle)}</div>
               </div>

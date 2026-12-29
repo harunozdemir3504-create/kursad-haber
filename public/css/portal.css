@@ -154,9 +154,9 @@ button, input { font: inherit; color: inherit; }
   animation: sl var(--spd, 55s) linear infinite;
 }
 #tick:hover { animation-play-state: paused; }
-#tick a { padding: 0 28px; position: relative; }
+#tick a, #tick .tick-txt { padding: 0 28px; position: relative; }
 #tick a:hover { text-decoration: underline; text-underline-offset: 3px; }
-#tick a::after {
+#tick a::after, #tick .tick-txt::after {
   content: "";
   position: absolute;
   right: 0;
@@ -558,12 +558,12 @@ main.is-live-page { padding: 0; background: #08080A; }
   font-size: 13.5px;
   font-weight: 600;
   color: #fff;
-  animation: sl 42s linear infinite;
+  animation: sl var(--lt-spd, 42s) linear infinite;
 }
 .lowerthird .lscroll div:hover { animation-play-state: paused; }
-.lowerthird .lscroll a { padding: 0 26px; position: relative; }
+.lowerthird .lscroll a, .lowerthird .lscroll .tick-txt { padding: 0 26px; position: relative; }
 .lowerthird .lscroll a:hover { color: #F2C200; }
-.lowerthird .lscroll a::after {
+.lowerthird .lscroll a::after, .lowerthird .lscroll .tick-txt::after {
   content: "•";
   position: absolute;
   right: 0;

@@ -15,6 +15,7 @@
   const TAB_TITLES = {
     dashboard: 'Özet (Dashboard)',
     articles: 'Haberler & Son Dakika Yönetimi',
+    ticker: 'Geçişli Yazılar (Kayan Bant Yönetimi)',
     live: 'Canlı Yayın Kontrol Merkezi',
     ads: 'Reklam & Sponsor Yönetimi',
     categories: 'Kategoriler & Kurumsal Sayfalar',
@@ -895,6 +896,320 @@
         srcBtn.classList.add('active');
       }
     });
+  }
+
+  // ============================================================================
+  // 2.5 GEÇİŞLİ YAZILAR (KAYAN BANT YÖNETİMİ)
+  // ============================================================================
+
+  async function renderTickerTab() {
+    const box = $('#tabContainer');
+    box.innerHTML = `<div class="card">Yükleniyor...</div>`;
+
+    const [setRes, artRes] = await Promise.all([
+      api('/api/admin/settings'),
+      api('/api/admin/articles?filter=breaking')
+    ]);
+
+    const s = setRes.settings || {};
+    const breakingArts = (artRes.items || []).filter((a) => a.is_published);
+    let items = Array.isArray(s.ticker_items)
+      ? s.ticker_items.map((it, idx) => ({
+          id: it.id || `tk_${Date.now()}_${idx}`,
+          text: String(it.text || ''),
+          link: String(it.link || ''),
+          active: it.active !== false
+        }))
+      : [];
+
+    let cfg = {
+      ticker_on: s.ticker_on !== false,
+      ticker_label: s.ticker_label || 'SON DAKİKA',
+      ticker_speed: Number(s.ticker_speed) || 55,
+      ticker_mode: s.ticker_mode || 'both',
+      lower_third_label: s.lower_third_label || 'SON DURUM',
+      lower_third_speed: Number(s.lower_third_speed) || 42,
+      lower_third_use_custom: s.lower_third_use_custom !== false
+    };
+
+    function buildPreviewHtml(forYellow) {
+      const activeCustom = items.filter((i) => i.active && i.text.trim()).map((i) => i.text.trim());
+      const brkTexts = breakingArts.map((a) => a.title);
+      let list = [];
+      if (forYellow) {
+        if (cfg.lower_third_use_custom && cfg.ticker_mode !== 'breaking') list = list.concat(activeCustom);
+        if (cfg.ticker_mode !== 'custom') list = list.concat(brkTexts);
+      } else {
+        if (cfg.ticker_mode !== 'breaking') list = list.concat(activeCustom);
+        if (cfg.ticker_mode !== 'custom') list = list.concat(brkTexts);
+      }
+      if (!list.length) list = ['Henüz aktif geçişli yazı veya Son Dakika haberi yok'];
+      let base = [...list];
+      while (base.length < 4) base = base.concat(list);
+      return base.concat(base).map((t) => `<span>${esc(t)}</span>`).join('');
+    }
+
+    function draw() {
+      box.innerHTML = `
+        <!-- Canlı Önizleme -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Canlı Kayan Yazı Önizlemesi</h2>
+              <p>Üst kırmızı bant ve /canli sarı alt bandının sitedeki gerçek akış görünümü (üzerine gelince durur).</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="btnSaveTickerTop">💾 Değişiklikleri Kaydet</button>
+          </div>
+
+          <div class="tick-prev" style="${cfg.ticker_on ? '' : 'opacity:.4'}">
+            <div class="tick-prev-tag">${esc(cfg.ticker_label || 'SON DAKİKA')}</div>
+            <div class="tick-prev-mask">
+              <div class="tick-prev-track" style="--spd:${Math.max(12, Number(cfg.ticker_speed) || 55)}s">
+                ${buildPreviewHtml(false)}
+              </div>
+            </div>
+          </div>
+
+          <div class="tick-prev is-yellow" style="margin-bottom:0">
+            <div class="tick-prev-tag">${esc(cfg.lower_third_label || 'SON DURUM')}</div>
+            <div class="tick-prev-mask">
+              <div class="tick-prev-track" style="--spd:${Math.max(12, Number(cfg.lower_third_speed) || 42)}s">
+                ${buildPreviewHtml(true)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid" style="grid-template-columns: 1.45fr 1fr; align-items: start">
+          <!-- Özel Geçişli Yazılar Listesi -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Özel Geçişli Yazılar (${items.length})</h2>
+                <p>Haber açmadan doğrudan kayan banda düşecek flaş duyuruları ekleyin, sıralayın veya kapatın.</p>
+              </div>
+            </div>
+
+            <form id="addTickerItemForm" style="background:var(--soft);padding:14px;border-radius:7px;border:1px solid var(--line);margin-bottom:16px">
+              <div class="field">
+                <label>Yeni Kayan Yazı Metni *</label>
+                <input type="text" id="newTkText" class="inp" placeholder="Örn: Flaş: KÜRŞAD HABER Özel Yayını bu akşam 21.00’de başlıyor!" required />
+              </div>
+              <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+                <div class="field" style="flex:1;margin-bottom:0;min-width:200px">
+                  <label>Tıklama Linki (İsteğe Bağlı)</label>
+                  <input type="text" id="newTkLink" class="inp" placeholder="Boş bırakılabilir veya /canli ya da https://..." />
+                </div>
+                <button type="submit" class="btn btn-dark">+ Listeye Ekle</button>
+              </div>
+            </form>
+
+            ${
+              items.length
+                ? `<div style="display:flex;flex-direction:column;gap:10px">
+                     ${items
+                       .map(
+                         (it, idx) => `
+                           <div style="border:1px solid var(--line);border-radius:7px;padding:12px;background:#fff" data-tk-idx="${idx}">
+                             <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+                               <span class="badge badge-gray">#${idx + 1}</span>
+                               <label class="sw-pill">
+                                 <span class="sw sw-red">
+                                   <input type="checkbox" class="tk-active" ${it.active ? 'checked' : ''} />
+                                   <span class="sw-track"></span>
+                                 </span>
+                                 <span class="sw-state ${it.active ? 'on-red' : ''}">${it.active ? 'AÇIK' : 'KAPALI'}</span>
+                               </label>
+                               <div style="margin-left:auto;display:flex;gap:5px">
+                                 <button type="button" class="btn btn-sm tk-up" ${idx === 0 ? 'disabled' : ''} title="Yukarı taşı">↑</button>
+                                 <button type="button" class="btn btn-sm tk-down" ${idx === items.length - 1 ? 'disabled' : ''} title="Aşağı taşı">↓</button>
+                                 <button type="button" class="btn btn-danger btn-sm tk-del">Sil</button>
+                               </div>
+                             </div>
+                             <input type="text" class="inp tk-text" value="${esc(it.text)}" style="margin-bottom:6px;font-weight:600" placeholder="Kayan yazı metni" />
+                             <input type="text" class="inp tk-link" value="${esc(it.link)}" style="font-size:12.5px" placeholder="İsteğe bağlı link (/canli veya https://...)" />
+                           </div>
+                         `
+                       )
+                       .join('')}
+                   </div>`
+                : `<div style="padding:26px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:7px">
+                     Henüz özel geçişli yazı eklemediniz. Yukarıdan ekleyebilir veya sadece “Son Dakika” işaretli haberlerin akmasını sağlayabilirsiniz.
+                   </div>`
+            }
+          </div>
+
+          <!-- Bant Ayarları (Hız, Etiket, Kaynak Modu) -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Bant Hızı, Etiket &amp; Mod Ayarları</h2>
+                <p>Üst kırmızı bant ve canlı yayın sarı alt bandının akış ayarları.</p>
+              </div>
+            </div>
+
+            <div class="field" style="background:var(--soft);padding:12px 14px;border-radius:7px;border:1px solid var(--line)">
+              <label class="sw-wrap" style="margin:0">
+                <span class="sw sw-red">
+                  <input type="checkbox" id="tkOn" ${cfg.ticker_on ? 'checked' : ''} />
+                  <span class="sw-track"></span>
+                </span>
+                <span><b>Üst Kırmızı Kayan Bandı Göster</b></span>
+              </label>
+            </div>
+
+            <div class="field">
+              <label>Üst Bant Kaynak Modu</label>
+              <select id="tkMode" class="inp">
+                <option value="both" ${cfg.ticker_mode === 'both' ? 'selected' : ''}>Özel Geçişli Yazılar + Son Dakika Haberleri (Önerilen)</option>
+                <option value="custom" ${cfg.ticker_mode === 'custom' ? 'selected' : ''}>Sadece Özel Geçişli Yazılar</option>
+                <option value="breaking" ${cfg.ticker_mode === 'breaking' ? 'selected' : ''}>Sadece Son Dakika İşaretli Haberler (${breakingArts.length} haber)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>Üst Kırmızı Bant Sol Etiketi</label>
+              <input type="text" id="tkLabel" class="inp" value="${esc(cfg.ticker_label)}" placeholder="SON DAKİKA" />
+            </div>
+
+            <div class="field">
+              <label>Üst Bant Akış Süresi: <b id="tkSpeedVal">${cfg.ticker_speed} sn</b> <span style="color:var(--mut);font-weight:400">(Küçük = Hızlı, Büyük = Yavaş)</span></label>
+              <input type="range" id="tkSpeed" min="15" max="120" value="${cfg.ticker_speed}" style="width:100%" />
+              <div style="display:flex;gap:6px;margin-top:6px">
+                <button type="button" class="btn btn-sm tk-spd-preset" data-spd="25">Hızlı (25s)</button>
+                <button type="button" class="btn btn-sm tk-spd-preset" data-spd="50">Orta (50s)</button>
+                <button type="button" class="btn btn-sm tk-spd-preset" data-spd="80">Yavaş (80s)</button>
+              </div>
+            </div>
+
+            <hr style="border:0;border-top:1px solid var(--line);margin:18px 0" />
+
+            <div class="field">
+              <label>Canlı Yayın Sarı Alt Bant Etiketi</label>
+              <input type="text" id="ltLabel" class="inp" value="${esc(cfg.lower_third_label)}" placeholder="SON DURUM" />
+            </div>
+
+            <div class="field">
+              <label>Canlı Yayın Alt Bant Süresi: <b id="ltSpeedVal">${cfg.lower_third_speed} sn</b></label>
+              <input type="range" id="ltSpeed" min="15" max="120" value="${cfg.lower_third_speed}" style="width:100%" />
+            </div>
+
+            <div class="field">
+              <label class="sw-wrap">
+                <span class="sw sw-amber">
+                  <input type="checkbox" id="ltUseCustom" ${cfg.lower_third_use_custom ? 'checked' : ''} />
+                  <span class="sw-track"></span>
+                </span>
+                <span>Özel geçişli yazıları canlı yayın sarı bandında da göster</span>
+              </label>
+            </div>
+
+            <button type="button" class="btn btn-primary" id="btnSaveTickerBottom" style="width:100%;padding:12px">
+              💾 Tüm Geçişli Yazı Ayarlarını Kaydet
+            </button>
+          </div>
+        </div>
+      `;
+
+      // Listeye yeni yazı ekle
+      $('#addTickerItemForm', box)?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = $('#newTkText', box).value.trim();
+        const link = $('#newTkLink', box).value.trim();
+        if (!text) return;
+        items.unshift({ id: `tk_${Date.now()}`, text, link, active: true });
+        draw();
+        toast('Yazı listeye eklendi. Sitede yayınlamak için Kaydet’e basın.');
+      });
+
+      // Liste öğesi düzenleme / taşıma / silme
+      $$('[data-tk-idx]', box).forEach((row) => {
+        const idx = Number(row.getAttribute('data-tk-idx'));
+        $('.tk-active', row)?.addEventListener('change', (e) => {
+          items[idx].active = e.target.checked;
+          draw();
+        });
+        $('.tk-text', row)?.addEventListener('input', (e) => {
+          items[idx].text = e.target.value;
+        });
+        $('.tk-link', row)?.addEventListener('input', (e) => {
+          items[idx].link = e.target.value;
+        });
+        $('.tk-up', row)?.addEventListener('click', () => {
+          if (idx <= 0) return;
+          [items[idx - 1], items[idx]] = [items[idx], items[idx - 1]];
+          draw();
+        });
+        $('.tk-down', row)?.addEventListener('click', () => {
+          if (idx >= items.length - 1) return;
+          [items[idx + 1], items[idx]] = [items[idx], items[idx + 1]];
+          draw();
+        });
+        $('.tk-del', row)?.addEventListener('click', () => {
+          items.splice(idx, 1);
+          draw();
+        });
+      });
+
+      // Ayar kontrolleri anlık önizleme
+      $('#tkOn', box)?.addEventListener('change', (e) => { cfg.ticker_on = e.target.checked; draw(); });
+      $('#tkMode', box)?.addEventListener('change', (e) => { cfg.ticker_mode = e.target.value; draw(); });
+      $('#tkLabel', box)?.addEventListener('input', (e) => { cfg.ticker_label = e.target.value; $('.tick-prev:not(.is-yellow) .tick-prev-tag', box).textContent = e.target.value || 'SON DAKİKA'; });
+      $('#tkSpeed', box)?.addEventListener('input', (e) => {
+        cfg.ticker_speed = Number(e.target.value) || 55;
+        $('#tkSpeedVal', box).textContent = `${cfg.ticker_speed} sn`;
+        $('.tick-prev:not(.is-yellow) .tick-prev-track', box).style.setProperty('--spd', `${cfg.ticker_speed}s`);
+      });
+      $$('.tk-spd-preset', box).forEach((b) =>
+        b.addEventListener('click', () => {
+          cfg.ticker_speed = Number(b.getAttribute('data-spd'));
+          draw();
+        })
+      );
+      $('#ltLabel', box)?.addEventListener('input', (e) => { cfg.lower_third_label = e.target.value; $('.tick-prev.is-yellow .tick-prev-tag', box).textContent = e.target.value || 'SON DURUM'; });
+      $('#ltSpeed', box)?.addEventListener('input', (e) => {
+        cfg.lower_third_speed = Number(e.target.value) || 42;
+        $('#ltSpeedVal', box).textContent = `${cfg.lower_third_speed} sn`;
+        $('.tick-prev.is-yellow .tick-prev-track', box).style.setProperty('--spd', `${cfg.lower_third_speed}s`);
+      });
+      $('#ltUseCustom', box)?.addEventListener('change', (e) => { cfg.lower_third_use_custom = e.target.checked; draw(); });
+
+      async function saveAllTicker() {
+        const cleanItems = items
+          .map((it) => ({
+            id: it.id,
+            text: String(it.text || '').trim(),
+            link: String(it.link || '').trim(),
+            active: Boolean(it.active)
+          }))
+          .filter((it) => it.text);
+        try {
+          await api('/api/admin/settings', {
+            method: 'PUT',
+            body: JSON.stringify({
+              ticker_on: cfg.ticker_on,
+              ticker_label: String(cfg.ticker_label || 'SON DAKİKA').trim() || 'SON DAKİKA',
+              ticker_speed: Number(cfg.ticker_speed) || 55,
+              ticker_mode: cfg.ticker_mode,
+              ticker_items: cleanItems,
+              lower_third_label: String(cfg.lower_third_label || 'SON DURUM').trim() || 'SON DURUM',
+              lower_third_speed: Number(cfg.lower_third_speed) || 42,
+              lower_third_use_custom: cfg.lower_third_use_custom
+            })
+          });
+          items = cleanItems;
+          toast('Geçişli yazılar ve bant ayarları kaydedildi!');
+          draw();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      }
+
+      $('#btnSaveTickerTop', box)?.addEventListener('click', saveAllTicker);
+      $('#btnSaveTickerBottom', box)?.addEventListener('click', saveAllTicker);
+    }
+
+    draw();
   }
 
   // ============================================================================
@@ -2021,6 +2336,7 @@
 
     if (tabName === 'dashboard') renderDashboard();
     else if (tabName === 'articles') renderArticlesTab();
+    else if (tabName === 'ticker') renderTickerTab();
     else if (tabName === 'live') renderLiveTab();
     else if (tabName === 'ads') renderAdsTab();
     else if (tabName === 'categories') renderCategoriesAndPagesTab();
